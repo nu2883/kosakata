@@ -33,6 +33,7 @@
       border:none; transition:opacity .4s ease;
     }
     body.dark .icon-btn { background:rgba(255,255,255,0.10); }
+    .session-count { position:fixed; top:22px; left:16px; z-index:60; font-size:0.8rem; font-weight:700; opacity:0.55; }
 
     /* ---- Kartu utama ---- */
     .flash-wrap {
@@ -44,39 +45,25 @@
       font-family:'Amiri',serif; direction:rtl; text-align:center;
       font-size:3.6rem; line-height:1.4; word-break:break-word; max-width:100%;
     }
+    .flash-arti-depan { margin-top:6px; font-size:0.9rem; font-weight:500; color:#8a8a8a; max-width:320px; line-height:1.4; }
+    body.dark .flash-arti-depan { color:#9ca3af; }
     .flash-hint { margin-top:24px; font-size:0.82rem; opacity:0.4; font-weight:600; }
     .flash-back { width:100%; display:flex; flex-direction:column; align-items:center; gap:12px; }
     .flash-latin { font-size:1rem; opacity:0.55; font-style:italic; }
     .flash-divider { width:40px; height:2px; background:rgba(120,80,0,0.2); border-radius:2px; margin:4px 0; }
     body.dark .flash-divider { background:rgba(255,255,255,0.15); }
-    .flash-arti { font-size:1.7rem; font-weight:700; }
+    .flash-arti { font-size:1.25rem; font-weight:700; }
     .flash-kedudukan { font-size:0.85rem; opacity:0.6; max-width:320px; }
 
-    /* Bar aksi mengambang di bawah — hanya tampil saat kartu dibalik (lihat v-if) */
+    /* Bar aksi mengambang di bawah — selalu tampil selama ada kata */
     .flash-actions {
-      position: fixed;
-      bottom: 24px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 9999;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 10px;
-      width: 100%;
-      max-width: 600px;
-      padding: 0 16px;
-      box-sizing: border-box;
+      position:fixed; bottom:24px; left:50%; transform:translateX(-50%); z-index:50;
+      display:flex; justify-content:center; align-items:center; gap:10px;
+      width:100%; max-width:600px; padding:0 16px; box-sizing:border-box;
     }
     .flash-mini-btn {
-      padding: 10px 16px;
-      border-radius: 12px;
-      border: none;
-      font-size: 0.82rem;
-      font-weight: 700;
-      cursor: pointer;
-      background: rgba(120, 80, 0, 0.08);
-      color: inherit;
+      padding:10px 16px; border-radius:12px; border:none; font-size:0.82rem; font-weight:700;
+      cursor:pointer; background:rgba(120,80,0,0.08); color:inherit;
     }
     body.dark .flash-mini-btn { background:rgba(255,255,255,0.08); }
     .flash-sulit { background:rgba(184,89,10,0.12); color:#b8590a; }
@@ -89,7 +76,7 @@
     .empty-title { font-weight:700; font-size:1.15rem; margin-bottom:6px; }
     .empty-sub { font-size:0.88rem; opacity:0.65; line-height:1.5; max-width:300px; }
 
-    /* ---- Modal pengaturan ---- */
+    /* ---- Modal ---- */
     .settings-backdrop {
       position:fixed; inset:0; background:rgba(20,14,4,0.45); z-index:100;
       display:flex; align-items:center; justify-content:center; padding:20px;
@@ -103,10 +90,7 @@
     .settings-title { font-size:1.05rem; font-weight:700; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; }
     .settings-label { font-size:0.75rem; font-weight:700; opacity:0.55; letter-spacing:0.02em; margin:16px 0 8px; }
     .chip-row { display:flex; gap:8px; flex-wrap:wrap; }
-    .chip {
-      padding:9px 14px; border-radius:999px; font-size:0.82rem; font-weight:600;
-      background:rgba(120,80,0,0.08); cursor:pointer;
-    }
+    .chip { padding:9px 14px; border-radius:999px; font-size:0.82rem; font-weight:600; background:rgba(120,80,0,0.08); cursor:pointer; }
     body.dark .chip { background:rgba(255,255,255,0.07); }
     .chip.active { background:#92610a; color:#fff8e6; }
     body.dark .chip.active { background:#c28a1a; color:#1a1204; }
@@ -123,6 +107,8 @@
 <body>
   <div id="app">
 
+    <div class="session-count" v-if="currentWord && target > 0">🎯 {{ Math.min(sessionCount, target) }}/{{ target }}</div>
+
     <div class="topbar">
       <button class="icon-btn" @click="showSettings = true" title="Pengaturan">⚙️</button>
       <button class="icon-btn" @click="toggleTheme" title="Ganti tema">{{ theme === 'light' ? '🌙' : '☀️' }}</button>
@@ -130,10 +116,10 @@
 
     <!-- PWA Install Banner -->
     <div v-if="pwaInstallPrompt"
-      style="position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:9999;
+      style="position:fixed;bottom:90px;left:50%;transform:translateX(-50%);z-index:70;
              background:#fff7e0;border:2px solid #c28a1a;border-radius:16px;
              padding:14px 20px;box-shadow:0 8px 32px rgba(0,0,0,0.18);
-             display:flex;align-items:center;gap:12px;max-width:340px;width:90%">
+             display:flex;align-items:center;gap:12px;max-width:340px;width:90%;box-sizing:border-box">
       <span style="font-size:1.6rem">🔤</span>
       <div style="flex:1">
         <div style="font-weight:700;color:#5c3d0a;font-size:0.85rem">Install Kuis Kosakata</div>
@@ -162,7 +148,8 @@
       @touchend="onTouchEnd">
       <template v-if="!isFlipped">
         <div class="flash-arab">{{ currentWord.arab || currentWord.noHarokat }}</div>
-        <div class="flash-hint">Ketuk untuk lihat arti · Geser untuk ganti kata</div>
+        <div class="flash-arti-depan" v-if="showArti">{{ currentWord.arti || '—' }}</div>
+        <div class="flash-hint">Ketuk untuk {{ showArti ? 'lihat detail' : 'lihat arti' }} · Geser untuk ganti kata</div>
       </template>
       <template v-else>
         <div class="flash-back">
@@ -176,11 +163,21 @@
       <button v-if="!isFlipped" class="flash-shuffle" @click.stop="goNext">🔀 Kata lain</button>
     </div>
 
-    <!-- Bar aksi mengambang: selalu tampil selama ada kata (sesuai desainmu) -->
+    <!-- Bar aksi mengambang -->
     <div v-if="currentWord" class="flash-actions" @click.stop>
       <button class="flash-mini-btn flash-sulit" :style="{order: isFlipped ? 3 : 1}" @click="markResult('sulit')">😅 Sulit</button>
       <button class="flash-mini-btn" style="order:2" @click="playAudio(currentWord)">🔊 Dengar</button>
       <button class="flash-mini-btn flash-hafal" :style="{order: isFlipped ? 1 : 3}" @click="markResult('hafal')">😊 Hafal</button>
+    </div>
+
+    <!-- ===== TARGET TERCAPAI ===== -->
+    <div v-if="showDone" class="settings-backdrop">
+      <div class="settings-panel" style="text-align:center">
+        <div class="empty-icon">🎉</div>
+        <div class="empty-title">Target {{ target }} kata tercapai</div>
+        <div style="font-size:0.88rem;opacity:0.65">Silakan kembali ke aplikasi sebelumnya, atau lanjut belajar.</div>
+        <button class="settings-row-btn" style="text-align:center;margin-top:16px" @click="continueSession">Lanjut belajar</button>
+      </div>
     </div>
 
     <!-- ===== MODAL PENGATURAN ===== -->
@@ -191,6 +188,17 @@
           <button class="settings-close" @click="showSettings = false">×</button>
         </div>
         <div style="font-size:0.8rem;opacity:0.6;">{{ allWords.length }} kata di kamus</div>
+
+        <div class="settings-label">ARTI DI KARTU DEPAN</div>
+        <div class="chip-row">
+          <div class="chip" :class="{active: showArti}" @click="showArti=true">👁️ Tampilkan</div>
+          <div class="chip" :class="{active: !showArti}" @click="showArti=false">🙈 Sembunyikan</div>
+        </div>
+
+        <div class="settings-label">TARGET PER SESI</div>
+        <div class="chip-row">
+          <div class="chip" v-for="n in [0,3,5,10]" :key="n" :class="{active: target === n}" @click="setTarget(n)">{{ n === 0 ? 'Tanpa target' : n + ' kata' }}</div>
+        </div>
 
         <div class="settings-label">URUTAN PENGAMBILAN KATA</div>
         <div class="chip-row">
@@ -229,6 +237,11 @@
         isFlipped: false,
         showSettings: false,
         wordOrder: localStorage.getItem('flashcardOrder') || 'acak', // acak | sulit | terbaru
+        showArti: localStorage.getItem('flashcardShowArti') !== '0',
+        target: Number(localStorage.getItem('flashcardTarget') || 3), // 0 = tanpa target
+        sessionCount: 0,
+        showDone: false,
+        isMarking: false,
         pwaInstallPrompt: null,
 
         // Navigasi swipe ala TikTok
@@ -247,6 +260,9 @@
           try { localStorage.setItem('flashcardOrder', v); } catch(e) {}
           this.pickWord();
         },
+        showArti(v) {
+          try { localStorage.setItem('flashcardShowArti', v ? '1' : '0'); } catch(e) {}
+        },
       },
       mounted() {
         document.body.className = this.theme;
@@ -261,11 +277,10 @@
           this.pwaInstallPrompt = null;
         });
 
-        // Kalau app tidak benar-benar ditutup (cuma minimize ke background),
-        // Android/Chrome kadang cuma menampilkan lagi halaman yang sama tanpa
-        // reload. Ini memaksa ambil kata baru setiap kali app kembali ke depan.
+        // Resume dari background = sesi baru: ambil kata baru dan reset hitungan target.
         document.addEventListener('visibilitychange', () => {
           if (document.visibilityState === 'visible') {
+            this.continueSession();
             this.loadDictionary(); // sekalian sinkron kalau ada kata baru ditambah dari BacaKitab
             this.pickWord();
           }
@@ -292,6 +307,15 @@
         goHome() {
           try { window.speechSynthesis.cancel(); } catch(e) {}
           window.location.href = 'https://nu2883.github.io/bacaKitab/';
+        },
+        setTarget(n) {
+          this.target = n;
+          this.continueSession();
+          try { localStorage.setItem('flashcardTarget', String(n)); } catch(e) {}
+        },
+        continueSession() {
+          this.sessionCount = 0;
+          this.showDone = false;
         },
 
         // Pilih satu kata sesuai mode urutan yang aktif
@@ -345,8 +369,7 @@
           try { localStorage.setItem('lastWordTimestamp', String(this.currentWord.timestamp)); } catch(e) {}
         },
 
-        // Swipe ke atas / tombol "Kata lain": maju ke kata berikutnya.
-        // Kalau sedang di tengah history (habis swipe turun), maju ke arah history dulu; kalau sudah di ujung, ambil kata baru.
+        // Swipe ke atas / tombol "Kata lain": maju di history, atau ambil kata baru kalau sudah di ujung
         goNext() {
           if (this.historyIndex < this.history.length - 1) {
             this.showWordAt(this.historyIndex + 1);
@@ -364,6 +387,7 @@
           this.isFlipped = !this.isFlipped;
         },
         onTouchStart(e) {
+          this.isSwipeHandled = false;
           this.touchStartX = e.touches[0].clientX;
           this.touchStartY = e.touches[0].clientY;
         },
@@ -375,37 +399,44 @@
             this.isSwipeHandled = true;
             if (dy < 0) this.goNext();  // geser ke atas → kata berikutnya
             else        this.goPrev();  // geser ke bawah → kata sebelumnya
-          } else {
-            this.isSwipeHandled = false;
           }
         },
 
         markResult(type) {
           const item = this.currentWord;
-          if (!item) return;
+          if (!item || this.isMarking) return;
+          this.isMarking = true;
 
-          if (type === 'hafal') item.correctCount = (item.correctCount || 0) + 1;
-          else                  item.wrongCount   = (item.wrongCount   || 0) + 1;
-
-          const idx = this.allWords.findIndex(d => d.timestamp === item.timestamp);
-          if (idx !== -1) {
-            this.allWords[idx] = { ...this.allWords[idx], ...item };
+          // Baca ulang dulu supaya data terbaru dari BacaKitab tidak tertimpa salinan lama
+          this.loadDictionary();
+          const word = this.allWords.find(d => d.timestamp === item.timestamp);
+          if (word) {
+            const key = type === 'hafal' ? 'correctCount' : 'wrongCount';
+            word[key] = (word[key] || 0) + 1;
             try { localStorage.setItem('myDictionary', JSON.stringify(this.allWords)); } catch(e) {}
           }
 
+          this.sessionCount++;
           this.isFlipped = false;
-          setTimeout(() => { this.pickWord(); }, 150);
+          setTimeout(() => {
+            this.pickWord();
+            this.isMarking = false;
+            if (this.target > 0 && this.sessionCount === this.target) this.showDone = true;
+          }, 150);
         },
 
         playAudio(item) {
           if (!item || (!item.arab && !item.noHarokat)) return;
           try { window.speechSynthesis.cancel(); } catch(e) {}
-          const text = item.arab || item.noHarokat;
-          const u = new SpeechSynthesisUtterance(text);
+          // Pakai suara Arab kalau ada; kalau tidak, bacakan latinnya dengan suara Indonesia
           const voices = window.speechSynthesis.getVoices();
-          const idVoice = voices.find(v => v.lang === 'id-ID') || voices.find(v => v.lang && v.lang.startsWith('id'));
-          u.lang = idVoice ? idVoice.lang : 'id-ID';
-          if (idVoice) u.voice = idVoice;
+          const arVoice = voices.find(v => v.lang && v.lang.startsWith('ar'));
+          const idVoice = voices.find(v => v.lang && v.lang.startsWith('id'));
+          const arabText = item.arab || item.noHarokat;
+          const voice = arVoice || (item.latin ? idVoice : null);
+          const u = new SpeechSynthesisUtterance(arVoice || !item.latin ? arabText : item.latin);
+          u.lang = voice ? voice.lang : (item.latin ? 'id-ID' : 'ar-SA');
+          if (voice) u.voice = voice;
           u.rate = 0.85;
           window.speechSynthesis.speak(u);
         },
@@ -442,6 +473,8 @@
           if (!confirm('Hapus semua kata di kamus? Ini juga akan mempengaruhi data di BacaKitab.')) return;
           try { localStorage.setItem('myDictionary', '[]'); } catch(e) {}
           this.loadDictionary();
+          this.history = [];
+          this.historyIndex = -1;
           this.pickWord();
         },
       }
